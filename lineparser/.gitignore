@@ -1,0 +1,17 @@
+# 编译产物
+*.exe
+bin/
+
+# 测试临时文件
+*.txt
+*.enc
+
+# 系统文件
+nul
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.codebuddy/
