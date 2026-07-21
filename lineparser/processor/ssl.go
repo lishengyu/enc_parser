@@ -14,8 +14,8 @@ type SSLState struct {
 	block      cipher.Block
 	iv         []byte
 	ivReady    bool
-	prevCipher []byte  // 上一个密文 chunk 的最后 16 字节，作为当前 chunk 的 IV
-	carry      []byte  // 上一个 chunk 保留的末 16B 明文（已解密，可能含 PKCS#7 填充）
+	prevCipher []byte // 上一个密文 chunk 的最后 16 字节，作为当前 chunk 的 IV
+	carry      []byte // 上一个 chunk 保留的末 16B 明文（已解密，可能含 PKCS#7 填充）
 }
 
 // SSLDecryptProcessor SSL 解密处理器。
@@ -165,11 +165,11 @@ func pkcs7Unpad(data []byte) ([]byte, error) {
 	}
 	padLen := int(data[len(data)-1])
 	if padLen == 0 || padLen > aes.BlockSize {
-		return nil, errors.New("invalid padding length")
+		return nil, fmt.Errorf("invalid padding length %d (last byte 0x%02x), possible causes: wrong password or corrupted data", padLen, data[len(data)-1])
 	}
 	for i := 0; i < padLen; i++ {
 		if data[len(data)-1-i] != byte(padLen) {
-			return nil, errors.New("invalid padding bytes")
+			return nil, fmt.Errorf("invalid padding bytes at offset %d: expected 0x%02x, got 0x%02x", i, byte(padLen), data[len(data)-1-i])
 		}
 	}
 	return data[:len(data)-padLen], nil

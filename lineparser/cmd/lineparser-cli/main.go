@@ -1,13 +1,11 @@
 package main
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"os"
 
 	"github.com/lishengyu/enc_parser/lineparser"
-	"github.com/lishengyu/enc_parser/lineparser/processor"
 )
 
 func main() {
@@ -51,7 +49,21 @@ func main() {
 	}
 
 	// 构建选项
-	opts := buildOptions(fileFormat, chunkSize, batchSize, stripCR, password)
+	opts := []lineparser.Option{
+		lineparser.WithFormat(fileFormat),
+		lineparser.WithStripCR(*stripCR),
+	}
+	if *chunkSize > 0 {
+		opts = append(opts, lineparser.WithChunkSize(*chunkSize))
+	}
+	if *batchSize > 0 {
+		opts = append(opts, lineparser.WithLineBatchSize(*batchSize))
+	}
+	if fileFormat == lineparser.FormatSSL ||
+		fileFormat == lineparser.FormatSSL_TarGz ||
+		fileFormat == lineparser.FormatTarGz_SSL {
+		opts = append(opts, lineparser.WithPassword(*password))
+	}
 
 	// 处理每个文件
 	exitCode := 0
@@ -80,40 +92,6 @@ func parseFormat(s string) (lineparser.FileFormat, error) {
 	default:
 		return lineparser.FormatUnknown, fmt.Errorf("未知格式: %s", s)
 	}
-}
-
-// buildOptions 根据命令行参数构建 Option 列表
-func buildOptions(fileFormat lineparser.FileFormat, chunkSize, batchSize *int, stripCR *bool, password *string) []lineparser.Option {
-	opts := make([]lineparser.Option, 0, 5)
-	opts = append(opts, lineparser.WithFormat(fileFormat))
-	opts = append(opts, lineparser.WithStripCR(*stripCR))
-
-	if *chunkSize > 0 {
-		opts = append(opts, lineparser.WithChunkSize(*chunkSize))
-	}
-	if *batchSize > 0 {
-		opts = append(opts, lineparser.WithLineBatchSize(*batchSize))
-	}
-
-	// SSL 格式需要解密函数 - 仅用于派生 key+iv，实际解密由 SSLDecryptProcessor 流式完成
-	if fileFormat == lineparser.FormatSSL ||
-		fileFormat == lineparser.FormatSSL_TarGz ||
-		fileFormat == lineparser.FormatTarGz_SSL {
-		pwd := *password
-		opts = append(opts, lineparser.WithDecryptFunc(func(data []byte) ([]byte, error) {
-			// 首次调用传 nil，返回 key||iv (48 bytes)
-			if data == nil {
-				key, iv := processor.EVPBytesToKey([]byte(pwd), 32, 16)
-				out := make([]byte, 0, 48)
-				out = append(out, key...)
-				out = append(out, iv...)
-				return out, nil
-			}
-			return nil, errors.New("unexpected data decryption call")
-		}))
-	}
-
-	return opts
 }
 
 // processFile 解析单个文件，在回调中打印行号与内容

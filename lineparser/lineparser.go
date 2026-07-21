@@ -1,9 +1,27 @@
 package lineparser
 
 import (
+	"errors"
+
 	"github.com/lishengyu/enc_parser/lineparser/api"
 	"github.com/lishengyu/enc_parser/lineparser/processor"
 )
+
+// WithPassword 创建一个基于密码的 SSL 解密选项。
+// 适用于 FormatSSL、FormatSSL_TarGz、FormatTarGz_SSL 格式，
+// 内部使用 EVP_BytesToKey(SHA1) 派生 key+iv。
+func WithPassword(pwd string) Option {
+	return WithDecryptFunc(func(data []byte) ([]byte, error) {
+		if data != nil {
+			return nil, errors.New("unexpected data decryption call")
+		}
+		key, iv := processor.EVPBytesToKey([]byte(pwd), 32, 16)
+		out := make([]byte, 0, 48)
+		out = append(out, key...)
+		out = append(out, iv...)
+		return out, nil
+	})
+}
 
 // --- 类型重导出 ---
 type (

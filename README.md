@@ -100,7 +100,8 @@ func ParseReader(reader io.Reader, callback LineCallback, format FileFormat, opt
 func WithFormat(format FileFormat) Option          // 指定格式
 func WithChunkSize(size int) Option                // 分块大小，默认 8MB
 func WithLineBatchSize(size int) Option            // 行批次大小，默认 4096
-func WithDecryptFunc(fn DecryptFunc) Option        // SSL 解密函数
+func WithDecryptFunc(fn DecryptFunc) Option        // SSL 解密函数（自定义密钥派生）
+func WithPassword(pwd string) Option               // SSL 解密密码（EVP_BytesToKey/SHA1）
 func WithStripCR(strip bool) Option                // 剥离 \r，默认 true
 ```
 
@@ -127,16 +128,13 @@ func RegisteredFormats() []FileFormat
 ```go
 err := lineparser.ParseFile("data.enc", callback,
     lineparser.WithFormat(lineparser.FormatSSL),
-    lineparser.WithDecryptFunc(func(enc []byte) ([]byte, error) {
-        // 派生 key+iv：首次调用传 nil，返回 key||iv (48 bytes)
-        // 实际解密由库内部流式完成
-        key, iv := evpBytesToKey([]byte("password"), 32, 16)
-        return append(key, iv...), nil
-    }),
+    lineparser.WithPassword("password"),
 )
 ```
 
-> `DecryptFunc` 协议：首次调用传 `nil`，返回 `key||iv` 共 48 字节。库内部使用 Go 标准库 `crypto/aes` 做流式 CBC 解密，无需自行处理 AES 加解密。
+> `WithPassword` 内部使用 `EVP_BytesToKey(SHA1)` 派生 key+iv，实际解密由库内部流式完成。
+> 如需自定义密钥派生逻辑，可使用 `WithDecryptFunc` 自行实现 `DecryptFunc` 协议：
+> 首次调用传 `nil`，返回 `key||iv` 共 48 字节。
 
 ### tar.gz 压缩文件
 
